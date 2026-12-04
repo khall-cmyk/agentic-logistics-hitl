@@ -51,7 +51,7 @@ flowchart LR
 
 ```bash
 # 1. Clone repository & enter folder
-git clone https://github.com/<your-username>/agentic-logistics-hitl.git
+git clone https://github.com/khall-cmyk/agentic-logistics-hitl.git
 cd agentic-logistics-hitl
 
 # 2. Create virtual environment & install dependencies
