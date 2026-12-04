@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from src.agent.llm_reasoner import generate_recommendation
 from src.agent.mitigation_engine import compute_sla_and_risk, simulate_mitigation_options
 from src.config import AgentRuntimeConfig, GovernanceConfig
+from src.db.data_quality import reconcile_telemetry_events
 from src.db.sqlite_store import SQLiteLogisticsStore
 
 
@@ -23,6 +24,7 @@ class LogisticsGraphState(TypedDict, total=False):
     governance_config: dict[str, Any]
 
     shipment_context: dict[str, Any]
+    reconciliation_report: dict[str, Any]
     risk_metrics: dict[str, Any]
     options_evaluated: list[dict[str, Any]]
 
@@ -52,19 +54,47 @@ def build_logistics_agent_graph(store: SQLiteLogisticsStore):
         shipment = store.get_shipment_enriched(state["shipment_id"])
         if not shipment:
             raise ValueError(f"Shipment '{state['shipment_id']}' not found in operational store.")
+
+        raw_events = store.get_raw_telemetry_events(state["shipment_id"])
+        if raw_events:
+            dq_report = reconcile_telemetry_events(
+                shipment_id=state["shipment_id"],
+                raw_events=raw_events,
+                fallback_shipment=shipment,
+            )
+            shipment["predicted_delay_hours"] = dq_report.reconciled_delay_hours
+            shipment["weather_severity_idx"] = dq_report.reconciled_weather_idx
+            shipment["hub_congestion_pct"] = dq_report.reconciled_congestion_pct
+            dq_dict = dq_report.model_dump()
+            dq_note = (
+                f"Reconciled {dq_report.raw_events_count} ERP/EDI/IoT events "
+                f"(DQ={dq_report.data_quality_score:.2f}, anomalies={len(dq_report.anomalies_detected)})"
+            )
+        else:
+            dq_dict = {
+                "data_quality_score": 1.0,
+                "anomalies_detected": [],
+                "requires_data_steward_flag": False,
+                "source_spread_hours": 0.0,
+            }
+            dq_note = "Direct master telemetry (no raw event stream)"
+
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         trace = list(state.get("graph_trace", []))
         trace.append(
             {
-                "node": "1_ingest_telemetry",
+                "node": "1_ingest_and_reconcile_erp_edi",
                 "summary": (
-                    f"Loaded {shipment['shipment_id']} ({shipment['corridor_name']}) | "
-                    f"Delay: +{shipment['predicted_delay_hours']}h | Tier: {shipment['sla_tier']}"
+                    f"{shipment['shipment_id']} | Delay: +{shipment['predicted_delay_hours']}h | {dq_note}"
                 ),
                 "duration_ms": elapsed_ms,
             }
         )
-        return {"shipment_context": shipment, "graph_trace": trace}
+        return {
+            "shipment_context": shipment,
+            "reconciliation_report": dq_dict,
+            "graph_trace": trace,
+        }
 
     def assess_sla_risk_node(state: LogisticsGraphState) -> dict[str, Any]:
         t0 = time.perf_counter()
@@ -117,6 +147,9 @@ def build_logistics_agent_graph(store: SQLiteLogisticsStore):
             (o for o in option_objs if o.action_code == llm_out.recommended_action),
             option_objs[0],
         )
+        dq_score = float((state.get("reconciliation_report") or {}).get("data_quality_score", 1.0))
+        adjusted_conf = round(max(0.45, min(0.96, llm_out.confidence_score * (0.75 + 0.25 * dq_score))), 2)
+
         elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
         trace = list(state.get("graph_trace", []))
         trace.append(
@@ -124,7 +157,7 @@ def build_logistics_agent_graph(store: SQLiteLogisticsStore):
                 "node": "4_reason_recommendation",
                 "summary": (
                     f"Engine [{model_label}] -> {llm_out.recommended_action} "
-                    f"(Confidence: {llm_out.confidence_score:.0%}, Action Cost: €{chosen_opt.action_cost_eur:,.0f})"
+                    f"(Confidence: {adjusted_conf:.0%}, Action Cost: €{chosen_opt.action_cost_eur:,.0f})"
                 ),
                 "duration_ms": elapsed_ms,
             }
@@ -134,7 +167,7 @@ def build_logistics_agent_graph(store: SQLiteLogisticsStore):
             "recommended_action_cost_eur": chosen_opt.action_cost_eur,
             "expected_residual_penalty_eur": chosen_opt.residual_sla_penalty_eur,
             "expected_net_saving_eur": chosen_opt.net_expected_saving_eur,
-            "confidence_score": llm_out.confidence_score,
+            "confidence_score": adjusted_conf,
             "rationale": llm_out.executive_rationale,
             "risk_factors": llm_out.risk_factors_highlighted,
             "drafted_message": llm_out.drafted_stakeholder_message,
@@ -194,6 +227,12 @@ def build_logistics_agent_graph(store: SQLiteLogisticsStore):
             or float(shipment["hub_congestion_pct"]) >= 82.0
         ):
             triggers.append("HIGH_DISRUPTION_VOLATILITY")
+
+        dq_rep = state.get("reconciliation_report") or {}
+        if dq_rep.get("requires_data_steward_flag"):
+            triggers.append(
+                f"CONFLICTING_OR_DIRTY_ERP_EDI (DQ={dq_rep.get('data_quality_score', 1.0):.2f})"
+            )
 
         requires_hitl = len(triggers) > 0
         workflow_status = "AWAITING_HITL" if requires_hitl else "AUTO_APPROVED"

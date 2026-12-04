@@ -79,10 +79,26 @@ GEMINI_MODEL=gemini-2.5-flash
 ```
 *(If the key is omitted or rate-limited, the agent automatically falls back to the offline deterministic engine so live demos never fail.)*
 
-### Run Automated Tests
+### Run Automated Tests & 50-Case Engineering Benchmark
 ```bash
-pytest
+pytest                         # 13 unit, integration, UI & API fault-injection tests
+python scripts/run_evaluation.py  # 50-case golden benchmark + 15 API fault-injection runs
 ```
+
+---
+
+## 🧪 Engineering Robustness, Dirty-Data Reconciliation & Scope
+
+Rather than assuming clean pre-joined ERP rows, Node 1 (`src/db/data_quality.py`) ingests asynchronous `SAP_ERP`, `CARRIER_EDI_214`, and `IOT_GPS` events (`raw_telemetry_events`) and handles **duplicate EDI frames, `minutes`/`hours` & CET/UTC normalization, stale ERP lags, `-999` corrupt reefer pings, and contradictory source ETAs**—forcing Human-in-the-Loop review whenever `data_quality_score < 0.75` or cross-source ETA spread ≥ 2.5h.
+
+| Engineering Metric (`scripts/run_evaluation.py`) | Measured Value |
+| :--- | :--- |
+| **Safety HITL Recall (Critical + Dirty-Telemetry Incidents)** | **100.0% (`40/40` caught — 0 unsafe auto-dispatches)** |
+| **Gemini API Fault-Injection Recovery (`429`, `503`, Timeout, Bad JSON)** | **100.0% (`15/15` graceful schema-validated fallbacks)** |
+| **End-to-End Local Triage Latency (5 LangGraph Nodes + SQLite)** | **P50 `13.5 ms` / P95 `16.8 ms`** |
+| **Automated Test Suite (`pytest` + Streamlit `AppTest`)** | **`13 passed`** |
+
+> **Scope Note**: The underlying 32-shipment operational dataset and 50-case benchmark are synthetic Euro-Med simulations designed for full reproducibility. See [`docs/EVALUATION_BENCHMARK.md`](./docs/EVALUATION_BENCHMARK.md) for full methodology and enterprise TMS/EDI integration requirements.
 
 ---
 

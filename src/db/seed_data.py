@@ -244,6 +244,50 @@ def seed_all_data(store: SQLiteLogisticsStore, force_reset: bool = False) -> dic
                     int(temp),
                 ),
             )
+
+        # Seed realistic multi-source ERP / EDI 214 / IoT GPS event streams (with real-world noise on selected shipments)
+        all_specs = [(s[0], s[1], s[7], s[9], s[10], s[11]) for s in HISTORICAL_SPEC] + [
+            (s[0], s[1], s[7], s[9], s[10], s[11]) for s in LIVE_QUEUE_SPEC
+        ]
+        for num, days_ago, delay_h, weather, cong, temp in all_specs:
+            shp_id = f"SHP-2026-{num}"
+            base_dt = anchor - timedelta(days=days_ago, hours=3)
+            # 1) SAP ERP planned/initial feed (sometimes stale or optimistic)
+            sap_ts = (
+                (base_dt - timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                if num in (205, 206, 109, 112)
+                else base_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+            )
+            sap_delay = max(0.0, round(delay_h - (3.2 if num in (205, 112) else 0.3), 2))
+            conn.execute(
+                "INSERT INTO raw_telemetry_events (event_id, shipment_id, source_system, event_timestamp, reported_delay_value, delay_unit, weather_severity_idx, hub_congestion_pct, reefer_temp_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (f"ERP-{num}-1", shp_id, "SAP_ERP", sap_ts, sap_delay, "hours", None, cong, None),
+            )
+            # 2) Carrier EDI 214 feed (minutes unit & +01:00 offset on subset + duplicate frame on 201/205)
+            edi_dt_cet = (base_dt + timedelta(hours=1, minutes=20)).strftime("%Y-%m-%dT%H:%M:%S+01:00")
+            if num % 3 == 0 or num in (201, 205):
+                edi_val = round(delay_h * 60.0, 1)
+                edi_unit = "minutes"
+            else:
+                edi_val = float(delay_h)
+                edi_unit = "hours"
+            conn.execute(
+                "INSERT INTO raw_telemetry_events (event_id, shipment_id, source_system, event_timestamp, reported_delay_value, delay_unit, weather_severity_idx, hub_congestion_pct, reefer_temp_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (f"EDI214-{num}-A", shp_id, "CARRIER_EDI_214", edi_dt_cet, edi_val, edi_unit, weather, cong, 4.2 if temp else None),
+            )
+            if num in (201, 205, 105):
+                # Intentional duplicate EDI 214 transmission
+                conn.execute(
+                    "INSERT INTO raw_telemetry_events (event_id, shipment_id, source_system, event_timestamp, reported_delay_value, delay_unit, weather_severity_idx, hub_congestion_pct, reefer_temp_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (f"EDI214-{num}-A", shp_id, "CARRIER_EDI_214", edi_dt_cet, edi_val, edi_unit, weather, cong, 4.2 if temp else None),
+                )
+            # 3) IoT GPS / Reefer telemetry ping (with corrupt -999.0 sensor glitch on 201)
+            iot_ts = (base_dt + timedelta(minutes=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            reefer_val = -999.0 if num == 201 else (5.1 if temp else None)
+            conn.execute(
+                "INSERT INTO raw_telemetry_events (event_id, shipment_id, source_system, event_timestamp, reported_delay_value, delay_unit, weather_severity_idx, hub_congestion_pct, reefer_temp_c) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (f"IOT-{num}-9", shp_id, "IOT_GPS", iot_ts, float(delay_h), "hours", weather, cong, reefer_val),
+            )
         conn.commit()
 
     runtime_local = AgentRuntimeConfig(execution_mode="local_demo")

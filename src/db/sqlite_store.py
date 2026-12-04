@@ -44,6 +44,20 @@ class SQLiteLogisticsStore:
         except sqlite3.OperationalError:
             return False
 
+    def get_raw_telemetry_events(self, shipment_id: str) -> list[dict[str, Any]]:
+        """Fetch raw asynchronous ERP, EDI 214, and IoT GPS events for reconciliation."""
+        query = """
+        SELECT event_id, shipment_id, source_system, event_timestamp,
+               reported_delay_value, delay_unit, weather_severity_idx,
+               hub_congestion_pct, reefer_temp_c
+        FROM raw_telemetry_events
+        WHERE shipment_id = ?
+        ORDER BY row_pk ASC
+        """
+        with self.connect() as conn:
+            rows = conn.execute(query, (shipment_id,)).fetchall()
+            return [dict(r) for r in rows]
+
     def get_shipment_enriched(self, shipment_id: str) -> dict[str, Any] | None:
         """Fetch full operational context joining shipment, customer, carrier, and route."""
         query = """

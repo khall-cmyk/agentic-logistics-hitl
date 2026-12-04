@@ -104,6 +104,20 @@ CREATE TABLE IF NOT EXISTS hitl_decisions (
     comments                TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS raw_telemetry_events (
+    row_pk               INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id             TEXT NOT NULL,
+    shipment_id          TEXT NOT NULL REFERENCES shipments(shipment_id),
+    source_system        TEXT NOT NULL,
+    event_timestamp      TEXT NOT NULL,
+    reported_delay_value REAL,
+    delay_unit           TEXT NOT NULL DEFAULT 'hours',
+    weather_severity_idx REAL,
+    hub_congestion_pct   REAL,
+    reefer_temp_c        REAL
+);
+
 CREATE INDEX IF NOT EXISTS idx_shipments_status ON shipments(workflow_status);
+CREATE INDEX IF NOT EXISTS idx_raw_events_shipment ON raw_telemetry_events(shipment_id);
 CREATE INDEX IF NOT EXISTS idx_agent_runs_shipment ON agent_runs(shipment_id);
 CREATE INDEX IF NOT EXISTS idx_hitl_shipment ON hitl_decisions(shipment_id);
