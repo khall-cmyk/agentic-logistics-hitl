@@ -1,0 +1,7 @@
+route_id,origin_hub,destination_city,corridor_name,distance_km,planned_transit_hours,alt_corridor_available,alt_route_hours_saved,alt_route_extra_cost_eur
+RTE-01,Tanger Med Hub,Lyon,Euro-Med Automotive Corridor,1820,36.0,1,5.5,480.0
+RTE-02,Rotterdam Port,Paris,Benelux-Ile-de-France Pharma Lane,450,7.5,1,2.8,320.0
+RTE-03,Antwerp Hub,Clermont-Ferrand,North-Central Industrial Axis,740,11.5,1,3.4,360.0
+RTE-04,Milan Logistics Park,Frankfurt,Trans-Alpine Freight Corridor,670,11.0,1,4.2,440.0
+RTE-05,Barcelona Zona Franca,Toulouse,Pyrenees Aerospace Shuttle,395,6.5,1,2.5,290.0
+RTE-06,Hamburg Port,Munich,North-South DACH Trunkline,780,10.5,0,0.0,0.0

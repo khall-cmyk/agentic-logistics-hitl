@@ -1,0 +1,7 @@
+customer_id,customer_name,industry,sla_tier,sla_grace_hours,penalty_per_hour_eur,account_manager,contact_email,country
+CUST-001,AutoMotion Lyon Assembly,Automotive,Platinum,1.5,850.0,Claire Moreau,c.moreau@automotion-lyon.example,France
+CUST-002,BioVax Pharma Europe,Pharmaceuticals,Platinum,1.0,1100.0,Dr. Marc Lefebvre,m.lefebvre@biovax-eu.example,France
+CUST-003,AeroWing Toulouse Systems,Aerospace,Platinum,2.0,920.0,Julien Garnier,j.garnier@aerowing.example,France
+CUST-004,Auvergne Precision Mfg,Industrial Manufacturing,Gold,3.0,420.0,Sophie Laurent,s.laurent@auvergne-mfg.example,France
+CUST-005,RheinMain Tech Retail,Electronics & Retail,Gold,4.0,310.0,Lukas Weber,l.weber@rheinmain-retail.example,Germany
+CUST-006,Hexagone OmniDistri,FMCG & Retail,Standard,6.0,160.0,Nadia Benali,n.benali@hexagone-distri.example,France

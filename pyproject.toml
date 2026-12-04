@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-logistics-hitl"
+version = "1.0.0"
+description = "Agentic AI in Logistics: Delivery Delay Management, Bounded Autonomy & Human-in-the-Loop Control Tower (LangGraph, Gemini, SQLite/DuckDB, Streamlit, Power BI)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Khalil Boubraik", email = "khalilboubraik@gmail.com" }
+]
+keywords = ["supply-chain", "logistics", "agentic-ai", "langgraph", "human-in-the-loop", "duckdb", "power-bi", "streamlit"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v --tb=short"

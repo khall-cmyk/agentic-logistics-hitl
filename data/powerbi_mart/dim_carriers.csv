@@ -1,0 +1,6 @@
+carrier_id,carrier_name,transport_mode,on_time_rate_pct,expedite_surcharge_eur,backup_available,region
+CAR-01,EuroMed Ro-Ro & Road Express,Multimodal Ro-Ro/Road,88.5,690.0,1,Euro-Med
+CAR-02,CryoChain Logistics Europe,Reefer Temperature-Controlled,94.2,880.0,1,Western Europe
+CAR-03,Continental Freight FTL,Road FTL,85.0,540.0,1,Central Europe
+CAR-04,Iberia-Gaul Corridor Lines,Road FTL,82.4,490.0,0,South-West Europe
+CAR-05,Rhine-Alpine Intermodal,Rail-Road Intermodal,90.1,610.0,1,DACH-Benelux
